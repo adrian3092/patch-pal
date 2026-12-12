@@ -240,6 +240,9 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private async Task RunBatchAsync(IReadOnlyList<UpdateRowViewModel> rows, string? confirmPrompt)
     {
         if (rows.Count == 0 || IsUpdating) return;
+        var closeApps = _settings().CloseAppsToFinishUpdates;
+        if (confirmPrompt is not null && closeApps)
+            confirmPrompt += " Store apps that are running, such as ChatGPT, may be closed to finish their updates.";
         if (confirmPrompt is not null && !await ConfirmInteraction(confirmPrompt)) return;
 
         IsUpdating = true;
@@ -272,7 +275,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
                     row.StateMessage = result.Success ? "Updated" : result.Message;
                     row.Log = result.Log;
                     row.WaitingPackage = result.WaitingPackage;
-                }));
+                }),
+                closeWaitingApps: closeApps);
 
             var ok = results.Count(r => r.Success);
             var waiting = results.Count(r => r.IsWaiting);

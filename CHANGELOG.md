@@ -13,9 +13,11 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   says the update is waiting for the app to close. History records it the same way.
 
 ### Added
-- A **Close app and finish** button on those rows. After you confirm, it closes the app,
-  including anything it runs in the background, and installs the update that was already
-  downloaded. Unsaved work in the app is lost, so Patch Pal asks first.
+- Patch Pal now finishes those updates itself: it closes the app, including anything it runs in
+  the background, and installs the update that was already downloaded, in the same batch. The
+  Update all prompt says so. Unsaved work in the app is lost.
+- Settings > Updating > **Close running apps to finish their updates** (on by default). Turned
+  off, such a row waits instead and offers a **Close app and finish** button, which asks first.
 
 ## [2.3.0] - 2026-11-12
 

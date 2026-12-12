@@ -50,6 +50,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedTheme = settings.Theme;
         ScanOnLaunch = settings.ScanOnLaunch;
         IncludeSystemComponents = settings.IncludeSystemComponents;
+        CloseAppsToFinishUpdates = settings.CloseAppsToFinishUpdates;
 
         foreach (var name in new[] { "winget", "scoop", "chocolatey" })
         {
@@ -73,6 +74,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _includeSystemComponents;
 
+    [ObservableProperty]
+    private bool _closeAppsToFinishUpdates;
+
     partial void OnSelectedThemeChanged(ThemePreference value)
     {
         if (_initializing) return;
@@ -88,6 +92,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnIncludeSystemComponentsChanged(bool value)
     {
         if (!_initializing) Persist(s => s with { IncludeSystemComponents = value });
+    }
+
+    partial void OnCloseAppsToFinishUpdatesChanged(bool value)
+    {
+        if (!_initializing) Persist(s => s with { CloseAppsToFinishUpdates = value });
     }
 
     public void PersistSourceStates()

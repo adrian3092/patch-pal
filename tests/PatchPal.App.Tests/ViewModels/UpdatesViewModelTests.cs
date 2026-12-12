@@ -471,7 +471,7 @@ public class UpdatesViewModelTests : IDisposable
         vm.ConfirmInteraction = p => { prompt = p; return Task.FromResult(true); };
         Assert.Equal("Update all (1)", vm.UpdateAllLabel);
         await vm.UpdateAllAsync();
-        Assert.Equal("Update all 1 packages?", prompt);          // confirm dialog counts only what will run
+        Assert.StartsWith("Update all 1 packages?", prompt);     // confirm dialog counts only what will run
         Assert.Contains(runner.Calls, c => c.Elevated && c.Arguments.Contains("Git.Git"));
         Assert.DoesNotContain(runner.Calls, c => c.Elevated && c.Arguments.Contains("Microsoft.Edge"));
         Assert.Equal(RowState.Idle, vm.Rows.Single(r => r.Name == "Microsoft Edge").State);

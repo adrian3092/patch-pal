@@ -37,6 +37,19 @@
             </DockPanel>
         </Border>
 
+        <TextBlock Text="Updating" FontWeight="SemiBold" Opacity="0.7" Margin="0,0,0,6" />
+        <Border CornerRadius="6" Padding="14,10" Background="{DynamicResource ControlFillColorDefaultBrush}" Margin="0,0,0,16">
+            <DockPanel>
+                <ui:ToggleSwitch DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                                 IsChecked="{Binding CloseAppsToFinishUpdates}" />
+                <StackPanel>
+                    <TextBlock Text="Close running apps to finish their updates" TextWrapping="Wrap" />
+                    <TextBlock Text="Some Store apps, such as ChatGPT and Claude, only update once closed. Unsaved work in them is lost."
+                               Opacity="0.55" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <TextBlock Text="Package sources" FontWeight="SemiBold" Opacity="0.7" Margin="0,0,0,6" />
         <ItemsControl ItemsSource="{Binding Sources}">
             <ItemsControl.ItemTemplate>

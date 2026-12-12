@@ -17,7 +17,7 @@ public class UpdatesViewModelWaitingTests : IDisposable
     private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory();
     public void Dispose() => _dir.Delete(recursive: true);
 
-    private (UpdatesViewModel Vm, FakeMsix Msix, HistoryStore History) Setup()
+    private (UpdatesViewModel Vm, FakeMsix Msix, HistoryStore History) Setup(bool closeApps = false)
     {
         var msix = new FakeMsix();
         var sources = new IPackageSource[] { new MsixAppSource() };
@@ -25,7 +25,7 @@ public class UpdatesViewModelWaitingTests : IDisposable
         var vm = new UpdatesViewModel(
             new ScanService(new FakePrograms(new InstalledProgram("ChatGPT", "26.1106.6628.0", "OpenAI")), sources),
             new BatchUpgradeRunner(new UpgradeRunner(sources, msix: msix), history),
-            new ScanState(), new AppSettings());
+            new ScanState(), new AppSettings { CloseAppsToFinishUpdates = closeApps });
         return (vm, msix, history);
     }
 
@@ -123,6 +123,53 @@ public class UpdatesViewModelWaitingTests : IDisposable
         await vm.FinishOneAsync(Assert.Single(vm.Rows));
 
         Assert.Empty(msix.Finished);
+    }
+
+    [Fact]
+    public async Task CloseAppsOn_FinishesInTheSameBatch_WithoutAsking()
+    {
+        var (vm, msix, history) = Setup(closeApps: true);
+        var asked = false;
+        vm.ConfirmCloseInteraction = _ => { asked = true; return Task.FromResult(true); };
+        BatchSummary? summary = null;
+        vm.BatchCompleted += s => summary = s;
+
+        var row = await UpdateAsync(vm);
+
+        Assert.False(asked);
+        Assert.Equal([Staged], msix.Finished);
+        Assert.Equal(RowState.Succeeded, row.State);
+        Assert.Equal(new BatchSummary(1, 0, null, 0), summary);
+        var entry = Assert.Single(history.Load());
+        Assert.True(entry.Success);
+        Assert.Contains("Restart the application", entry.Log);     // winget's own output is kept
+    }
+
+    [Fact]
+    public async Task CloseAppsOn_WindowsRefuses_IsAFailure()
+    {
+        var (vm, msix, _) = Setup(closeApps: true);
+        msix.Result = new MsixFinishResult(false, "Windows couldn't finish the update (0x80073CF3): dependency");
+
+        var row = await UpdateAsync(vm);
+
+        Assert.Equal(RowState.Failed, row.State);
+        Assert.Contains("0x80073CF3", row.StateMessage);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task UpdateAllPrompt_MentionsClosingApps_OnlyWhenOn(bool closeApps, bool mentioned)
+    {
+        var (vm, _, _) = Setup(closeApps);
+        string? prompt = null;
+        vm.ConfirmInteraction = p => { prompt = p; return Task.FromResult(false); };
+        await vm.ScanAsync();
+
+        await vm.UpdateAllCommand.ExecuteAsync(null);
+
+        Assert.Equal(mentioned, prompt?.Contains("may be closed") == true);
     }
 
     [Fact]

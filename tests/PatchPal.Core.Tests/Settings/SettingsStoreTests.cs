@@ -46,6 +46,15 @@ public class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_FileFromAnOlderVersion_ClosesAppsToFinishUpdates()
+    {
+        // Settings saved before this option existed lack it; it must come out on, its default.
+        File.WriteAllText(Path.Combine(_dir.FullName, "settings.json"), """{ "ScanOnLaunch": false }""");
+        var settings = new SettingsStore(_dir.FullName).Load();
+        Assert.True(settings.CloseAppsToFinishUpdates);
+        Assert.False(settings.ScanOnLaunch);
+    }
+    [Fact]
     public void Update_ChangesOneSettingAndKeepsTheRestOfTheFile()
     {
         var store = Store();
