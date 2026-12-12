@@ -30,7 +30,8 @@ public sealed class BatchUpgradeRunner(UpgradeRunner runner, HistoryStore histor
             {
                 ct.ThrowIfCancellationRequested();
                 onItemStarted?.Invoke(item);
-                var result = Record(item, await runner.UpgradeAsync(item.Source, item.PackageId, item.Name, item.Repository, ct));
+                var result = Record(item, await runner.UpgradeAsync(
+                    item.Source, item.PackageId, item.Name, item.Repository, ct));
                 lock (gate) results.Add(result);
                 onItemFinished?.Invoke(item, result);
             }
@@ -38,6 +39,10 @@ public sealed class BatchUpgradeRunner(UpgradeRunner runner, HistoryStore histor
 
         return results;
     }
+
+    /// <summary>Closes the app and installs the update Windows was holding for it, and records that in History.</summary>
+    public async Task<UpgradeResult> FinishWaitingAsync(BatchItem item, MsixPackageName package, CancellationToken ct = default)
+        => Record(item, await runner.FinishWaitingAsync(item.Source, item.PackageId, item.Name, package, ct));
 
     // The upgrade has already run by now, so failing to log it must not stop the batch.
     private UpgradeResult Record(BatchItem item, UpgradeResult result)

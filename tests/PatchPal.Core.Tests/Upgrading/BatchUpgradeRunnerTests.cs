@@ -31,6 +31,27 @@ public class BatchUpgradeRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task AWaitingMsixUpdate_IsNotRecordedAsASuccess_AndFinishingItIs()
+    {
+        const string staged = "OpenAI.Codex_26.1111.2228.0_x64__2p2nqsd0c76g0";
+        var fake = new FakeProcessRunner { StdOut = WingetListDetailsParserTests.ChatGpt };
+        var msix = new FakeMsixDeployer();
+        msix.Staged.Add(staged);
+        var history = new HistoryStore(_dir.FullName);
+        var batch = new BatchUpgradeRunner(new UpgradeRunner([new WingetSource(fake)], msix: msix), history);
+        var item = new BatchItem("winget", "OpenAI.ChatGPT", "ChatGPT", "26.1106.6628.0", "26.1111.2228.0");
+
+        var result = Assert.Single(await batch.RunAsync([item]));
+        var finished = await batch.FinishWaitingAsync(item, result.WaitingPackage!);
+
+        Assert.True(result.IsWaiting);
+        Assert.True(finished.Success);
+        var entries = history.Load();
+        Assert.Equal([false, true], entries.Select(e => e.Success));
+        Assert.Contains("waiting for ChatGPT to close", entries[0].Message);
+    }
+
+    [Fact]
     public async Task HistoryThatCannotBeSaved_DoesNotStopTheBatch()
     {
         // Each upgrade has already run when its entry is written, so a failed write must not

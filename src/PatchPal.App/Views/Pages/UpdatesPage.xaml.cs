@@ -14,24 +14,17 @@ public partial class UpdatesPage
         InitializeComponent();
         DataContext = _viewModel;
 
-        _viewModel.ConfirmInteraction = async prompt =>
-        {
-            var box = new Wpf.Ui.Controls.MessageBox
-            {
-                Title = "Confirm",
-                Content = prompt,
-                PrimaryButtonText = "Update",
-                CloseButtonText = "Cancel",
-            };
-            return await box.ShowDialogAsync() == Wpf.Ui.Controls.MessageBoxResult.Primary;
-        };
+        _viewModel.ConfirmInteraction = prompt => ConfirmAsync(prompt, "Update");
+        _viewModel.ConfirmCloseInteraction = prompt => ConfirmAsync(prompt, "Close and finish");
 
         _viewModel.BatchCompleted += summary =>
         {
             var message = $"Succeeded: {summary.Succeeded}   Failed: {summary.Failed}";
+            if (summary.Waiting > 0)
+                message += $"   Waiting for the app to close: {summary.Waiting}";
             if (summary.HistoryError is not null)
                 message += $"\nCouldn't save to History: {summary.HistoryError}";
-            var appearance = summary.Failed == 0 && summary.HistoryError is null
+            var appearance = summary.Failed == 0 && summary.Waiting == 0 && summary.HistoryError is null
                 ? ControlAppearance.Success
                 : ControlAppearance.Caution;
             AppServices.SnackbarService.Show(
@@ -55,5 +48,17 @@ public partial class UpdatesPage
         {
             if (e.PropertyName == nameof(UpdatesViewModel.FilterText)) view.Refresh();
         };
+    }
+
+    private static async Task<bool> ConfirmAsync(string prompt, string action)
+    {
+        var box = new Wpf.Ui.Controls.MessageBox
+        {
+            Title = "Confirm",
+            Content = prompt,
+            PrimaryButtonText = action,
+            CloseButtonText = "Cancel",
+        };
+        return await box.ShowDialogAsync() == Wpf.Ui.Controls.MessageBoxResult.Primary;
     }
 }

@@ -92,6 +92,12 @@
                                                Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                                CommandParameter="{Binding}"
                                                Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}" />
+                                    <!-- Waiting: Windows holds a downloaded MSIX update until the app closes. -->
+                                    <ui:Button Content="Close app and finish"
+                                               Command="{Binding DataContext.FinishOneCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                               CommandParameter="{Binding}"
+                                               ToolTip="Closes the app, including anything it runs in the background, and installs the downloaded update."
+                                               Visibility="{Binding CanFinish, Converter={StaticResource BoolToVis}}" />
                                     <!-- Apps that install their own updates (Microsoft Edge) get a label, not a button. -->
                                     <TextBlock Text="Updates itself" VerticalAlignment="Center" FontSize="12" Opacity="0.7"
                                                ToolTip="This app installs its own updates, so winget can't update it."
@@ -148,6 +154,21 @@
                                             </Style>
                                         </TextBlock.Style>
                                         <Run Text="✕ " /><Run Text="{Binding StateMessage, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                               ToolTip="{Binding FailureDetails}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding State}" Value="Waiting">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                        <Run Text="⏸ " /><Run Text="{Binding StateMessage, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                             </DockPanel>

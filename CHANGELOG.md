@@ -6,6 +6,17 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+- Store-style (MSIX) apps that keep running in the background, such as ChatGPT and Claude, no
+  longer show "Updated" when nothing changed. winget reports success for them, but Windows only
+  downloads the update and holds it until the app closes. Patch Pal now checks, and such a row
+  says the update is waiting for the app to close. History records it the same way.
+
+### Added
+- A **Close app and finish** button on those rows. After you confirm, it closes the app,
+  including anything it runs in the background, and installs the update that was already
+  downloaded. Unsaved work in the app is lost, so Patch Pal asks first.
+
 ## [2.3.0] - 2026-11-12
 
 ### Security

@@ -28,7 +28,7 @@ public static class AppServices
         var runner = new ProcessRunner();
         Sources = [new WingetSource(runner), new ScoopSource(runner), new ChocoSource(runner, new ChocolateyLocator())];
         ScanService = new ScanService(new RegistryScanner(), Sources);
-        BatchUpgradeRunner = new BatchUpgradeRunner(new UpgradeRunner(Sources), HistoryStore);
+        BatchUpgradeRunner = new BatchUpgradeRunner(new UpgradeRunner(Sources, msix: new MsixDeployer()), HistoryStore);
         Settings = LoadSettings();
     }
 

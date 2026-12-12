@@ -31,7 +31,16 @@ public sealed partial class UpdateRowViewModel(ReportRow row) : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUpdate))]
+    [NotifyPropertyChangedFor(nameof(CanFinish))]
     private RowState _state = RowState.Idle;
+
+    /// <summary>The downloaded package Windows is holding until the app closes, while <see cref="State"/> is Waiting.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFinish))]
+    private MsixPackageName? _waitingPackage;
+
+    /// <summary>"Close app and finish" shown: the update is downloaded and only needs the app closed.</summary>
+    public bool CanFinish => State == RowState.Waiting && WaitingPackage is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FailureDetails))]

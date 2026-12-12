@@ -7,8 +7,8 @@ using PatchPal.Core.Upgrading;
 
 namespace PatchPal.App.ViewModels;
 
-/// <summary>How a batch went: updates that worked, ones that failed, and why History missed any.</summary>
-public sealed record BatchSummary(int Succeeded, int Failed, string? HistoryError);
+/// <summary>How a batch went: updates that worked, ones that failed, ones Windows holds until the app closes, and why History missed any.</summary>
+public sealed record BatchSummary(int Succeeded, int Failed, string? HistoryError, int Waiting = 0);
 
 /// <summary>
 /// Drives the Updates page: scan, filter, select, and run upgrades with in-place
@@ -30,6 +30,9 @@ public sealed partial class UpdatesViewModel : ObservableObject
 
     /// <summary>Asks the user to confirm a batch; the page wires a dialog, tests stub it.</summary>
     public Func<string, Task<bool>> ConfirmInteraction { get; set; } = _ => Task.FromResult(true);
+
+    /// <summary>Asks the user before closing an app to finish its update; the page wires a dialog, tests stub it.</summary>
+    public Func<string, Task<bool>> ConfirmCloseInteraction { get; set; } = _ => Task.FromResult(true);
 
     /// <summary>Fires after a batch finishes so the page can show a snackbar summary.</summary>
     public event Action<BatchSummary>? BatchCompleted;
@@ -116,19 +119,21 @@ public sealed partial class UpdatesViewModel : ObservableObject
             _scanState.LastResult = result;
             _scanState.LastScanTime = now;
 
-            // The page rescans right after a batch. An update that failed and is still offered at the
-            // same version keeps its failure, so the reason stays on screen until it's retried.
-            var failed = Rows.Where(r => r.State == RowState.Failed)
-                .GroupBy(FailureKey).ToDictionary(g => g.Key, g => g.First());
+            // The page rescans right after a batch. An update that failed, or that Windows is holding
+            // until the app closes, and is still offered at the same version keeps that state, so the
+            // reason (and the way to finish) stays on screen.
+            var kept = Rows.Where(r => r.State is RowState.Failed or RowState.Waiting)
+                .GroupBy(OutcomeKey).ToDictionary(g => g.Key, g => g.First());
             Rows.Clear();
             foreach (var row in result.Rows.Where(r => r.IsUpdate))
             {
                 var vm = new UpdateRowViewModel(row);
-                if (failed.TryGetValue(FailureKey(vm), out var before))
+                if (kept.TryGetValue(OutcomeKey(vm), out var before))
                 {
-                    vm.State = RowState.Failed;
+                    vm.State = before.State;
                     vm.StateMessage = before.StateMessage;
                     vm.Log = before.Log;
+                    vm.WaitingPackage = before.WaitingPackage;
                 }
                 Rows.Add(vm);
             }
@@ -161,9 +166,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
         }
     }
 
-    /// <summary>Filter predicate shared by the page's CollectionView and the tests.</summary>
-    private static string FailureKey(UpdateRowViewModel row) => $"{row.Source}|{row.Row.PackageId}|{row.Available}";
+    private static string OutcomeKey(UpdateRowViewModel row) => $"{row.Source}|{row.Row.PackageId}|{row.Available}";
 
+    private UpdateRowViewModel CurrentRow(UpdateRowViewModel row)
+        => Rows.Contains(row) ? row : Rows.FirstOrDefault(r => OutcomeKey(r) == OutcomeKey(row)) ?? row;
+
+    /// <summary>Filter predicate shared by the page's CollectionView and the tests.</summary>
     public bool MatchesFilter(UpdateRowViewModel row, string filter)
     {
         if (string.IsNullOrWhiteSpace(filter)) return true;
@@ -190,6 +198,44 @@ public sealed partial class UpdatesViewModel : ObservableObject
     [RelayCommand]
     public Task UpdateOneAsync(UpdateRowViewModel row)
         => row.CanUpdate ? RunBatchAsync([row], null) : Task.CompletedTask;
+
+    /// <summary>
+    /// Closes the app and installs the update Windows was holding for it, once the user agrees:
+    /// closing the app loses any unsaved work in it.
+    /// </summary>
+    [RelayCommand]
+    public async Task FinishOneAsync(UpdateRowViewModel row)
+    {
+        if (!row.CanFinish || row.WaitingPackage is not { } package || IsUpdating || IsScanning) return;
+        if (!await ConfirmCloseInteraction(
+                $"Patch Pal will close {row.Name}, including anything it runs in the background, to finish " +
+                "its update. Unsaved work in it will be lost. Continue?")) return;
+
+        IsUpdating = true;
+        row.State = RowState.Updating;
+        row.StateMessage = "Finishing…";
+        try
+        {
+            var item = new BatchItem(row.Source, row.Row.PackageId, row.Name, row.Current, row.Available, row.Row.Repository);
+            var result = await _batchRunner.FinishWaitingAsync(item, package);
+            // A scan started meanwhile rebuilds the list; the result goes on the row now showing.
+            row = CurrentRow(row);
+            row.State = result.Success ? RowState.Succeeded : RowState.Failed;
+            row.StateMessage = result.Success ? "Updated" : result.Message;
+            row.Log = result.Log;
+            row.WaitingPackage = null;
+            BatchCompleted?.Invoke(new BatchSummary(result.Success ? 1 : 0, result.Success ? 0 : 1, result.HistoryError));
+        }
+        finally
+        {
+            if (row.State == RowState.Updating)
+            {
+                row.State = RowState.Failed;
+                row.StateMessage = "Stopped before this update reported back.";
+            }
+            IsUpdating = false;
+        }
+    }
 
     private async Task RunBatchAsync(IReadOnlyList<UpdateRowViewModel> rows, string? confirmPrompt)
     {
@@ -221,14 +267,17 @@ public sealed partial class UpdatesViewModel : ObservableObject
                 onItemFinished: (item, result) => OnUi(() =>
                 {
                     var row = byKey[$"{item.Source}|{item.PackageId}"];
-                    row.State = result.Success ? RowState.Succeeded : RowState.Failed;
+                    row.State = result.IsWaiting ? RowState.Waiting
+                        : result.Success ? RowState.Succeeded : RowState.Failed;
                     row.StateMessage = result.Success ? "Updated" : result.Message;
                     row.Log = result.Log;
+                    row.WaitingPackage = result.WaitingPackage;
                 }));
 
             var ok = results.Count(r => r.Success);
+            var waiting = results.Count(r => r.IsWaiting);
             var historyError = results.Select(r => r.HistoryError).FirstOrDefault(e => e is not null);
-            BatchCompleted?.Invoke(new BatchSummary(ok, results.Count - ok, historyError));
+            BatchCompleted?.Invoke(new BatchSummary(ok, results.Count - ok - waiting, historyError, waiting));
         }
         finally
         {

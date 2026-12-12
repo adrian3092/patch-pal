@@ -9,8 +9,11 @@ namespace PatchPal.Core.Upgrading;
 /// fix b95dca8) and translates exit codes into human-readable messages.
 /// On an ARM PC, a failed winget update is checked for a missing ARM64 installer: winget then
 /// falls back to an x64 installer, which many apps (VPNs, disk encryption) refuse on ARM.
+/// When winget reports success for an MSIX app that is running, Windows has only downloaded the
+/// update and holds it until the app closes; that result comes back as waiting, not succeeded.
 /// </summary>
-public sealed class UpgradeRunner(IEnumerable<IPackageSource> sources, Architecture? machineArchitecture = null)
+public sealed class UpgradeRunner(
+    IEnumerable<IPackageSource> sources, Architecture? machineArchitecture = null, IMsixDeployer? msix = null)
 {
     private readonly Dictionary<string, IPackageSource> _sources =
         sources.ToDictionary(s => s.Name, StringComparer.OrdinalIgnoreCase);
@@ -24,6 +27,9 @@ public sealed class UpgradeRunner(IEnumerable<IPackageSource> sources, Architect
     internal const string NoArm64InstallerMessage =
         "winget has no ARM64 installer for this app, and the one it has can't install on this ARM PC. " +
         "Update it from within the app or with the publisher's ARM64 installer.";
+
+    internal static string WaitingMessage(string displayName) =>
+        $"Downloaded, but Windows is waiting for {displayName} to close before it can finish.";
 
     public async Task<UpgradeResult> UpgradeAsync(
         string source, string packageId, string displayName, string? repository = null, CancellationToken ct = default)
@@ -50,6 +56,11 @@ public sealed class UpgradeRunner(IEnumerable<IPackageSource> sources, Architect
                 log = $"{log}\n\n{source}: {message}".Trim();
                 message = NoArm64InstallerMessage;
             }
+            if (proc.ExitCode == 0 && await WaitingMsixAsync(src, packageId, ct) is { } waiting)
+            {
+                return new UpgradeResult(displayName, packageId, source, false, proc.ExitCode,
+                    WaitingMessage(displayName), log) { WaitingPackage = waiting };
+            }
             return new UpgradeResult(displayName, packageId, source,
                 proc.ExitCode == 0, proc.ExitCode, message, log);
         }
@@ -66,6 +77,41 @@ public sealed class UpgradeRunner(IEnumerable<IPackageSource> sources, Architect
         {
             // Most commonly the user declined the UAC elevation prompt.
             return new UpgradeResult(displayName, packageId, source, false, null, ex.Message, "");
+        }
+    }
+
+    /// <summary>
+    /// Closes the app and installs the update Windows was holding for it. Unsaved work in the app
+    /// is lost, so callers ask the user first.
+    /// </summary>
+    public async Task<UpgradeResult> FinishWaitingAsync(
+        string source, string packageId, string displayName, MsixPackageName package, CancellationToken ct = default)
+    {
+        // Parsing again keeps a hand-built name from reaching the package manager.
+        if (msix is null || MsixPackageName.TryParse(package.FullName) is not { } checkedName)
+            return new UpgradeResult(displayName, packageId, source, false, null,
+                "This update can't be finished from Patch Pal. Close the app to let Windows finish it.", "");
+
+        var result = await msix.FinishClosingAppAsync(checkedName, ct);
+        var log = result.Success ? $"Closed {displayName} and installed {checkedName.FullName}." : result.Message;
+        return new UpgradeResult(displayName, packageId, source, result.Success, null, result.Message, log);
+    }
+
+    // The update is on hold when a later version of the installed package is already unpacked on
+    // disk, waiting to be installed. What's on disk decides, not winget's version text, which can
+    // differ from the package's own version or architecture.
+    private async Task<MsixPackageName?> WaitingMsixAsync(IPackageSource src, string packageId, CancellationToken ct)
+    {
+        if (msix is null || src is not IInstalledMsixLookup lookup) return null;
+        try
+        {
+            return await lookup.InstalledMsixAsync(packageId, ct) is { } installed
+                ? msix.FindStagedUpdate(installed)
+                : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;   // the check is a courtesy; winget's own result still stands
         }
     }
 

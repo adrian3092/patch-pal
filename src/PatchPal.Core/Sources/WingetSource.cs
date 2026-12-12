@@ -1,8 +1,9 @@
 using PatchPal.Core.Models;
+using PatchPal.Core.Upgrading;
 
 namespace PatchPal.Core.Sources;
 
-public sealed class WingetSource(IProcessRunner runner) : IPackageSource, IInstallerArchitectureCheck
+public sealed class WingetSource(IProcessRunner runner) : IPackageSource, IInstallerArchitectureCheck, IInstalledMsixLookup
 {
     public string Name => "winget";
     public string ExecutableName => "winget";
@@ -37,5 +38,13 @@ public sealed class WingetSource(IProcessRunner runner) : IPackageSource, IInsta
         var result = await runner.RunAsync("winget",
             $"show --id {packageId} --exact --source {repository} --architecture {architecture} --accept-source-agreements --disable-interactivity", ct);
         return WingetShowParser.HasInstaller(result.StdOut, packageId);
+    }
+
+    // Only reads what's installed, so it needs no admin rights.
+    public async Task<MsixPackageName?> InstalledMsixAsync(string packageId, CancellationToken ct = default)
+    {
+        var result = await runner.RunAsync("winget",
+            $"list --id {packageId} --exact --details --accept-source-agreements --disable-interactivity", ct);
+        return WingetListDetailsParser.InstalledMsix(result.StdOut, packageId);
     }
 }
