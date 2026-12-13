@@ -1,10 +1,37 @@
-# Patch Pal
+<div align="center">
+  <img src="assets/icon/icon-128.png" alt="Patch Pal icon" width="84" height="84">
+  <h1>Patch Pal</h1>
+  <p><strong>A fast, native Windows 11 app that scans your installed programs and updates them across winget, Scoop, and Chocolatey.</strong></p>
+  <p>Code-signed &bull; Zero telemetry &bull; Native x64 &amp; ARM64 &bull; No .NET install required &bull; Headless CLI reports</p>
 
-A native Windows 11-style app that scans your installed programs and tells you which ones have updates available.
+  <p>
+    <a href="https://github.com/adrian3092/patch-pal/releases/latest">
+      <img alt="Latest release" src="https://img.shields.io/github/v/release/adrian3092/patch-pal?style=flat-square&amp;label=release&amp;color=0078D4">
+    </a>
+    <a href="https://github.com/adrian3092/patch-pal/releases">
+      <img alt="GitHub downloads" src="https://img.shields.io/github/downloads/adrian3092/patch-pal/total?style=flat-square&amp;color=2ea043">
+    </a>
+    <a href="https://github.com/adrian3092/patch-pal/actions/workflows/ci.yml">
+      <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/adrian3092/patch-pal/ci.yml?branch=main&amp;style=flat-square&amp;label=CI">
+    </a>
+    <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64%20%26%20ARM64)-0078D4?style=flat-square">
+    <a href="LICENSE">
+      <img alt="License: MIT" src="https://img.shields.io/github/license/adrian3092/patch-pal?style=flat-square">
+    </a>
+  </p>
 
-It reads the same uninstall registry keys that **Programs and Features** uses, then cross-references them against three of the most popular Windows package managers (**winget**, **Scoop**, and **Chocolatey**) to find updates. Any program a package manager can update is one click away, and an update history shows what changed and when.
-
-Built in C# on .NET 10 with a Fluent (WPF) interface. Light and dark themes. Zero telemetry. Ships as a single self-contained exe, so no .NET install is needed.
+  <p>
+    <a href="https://github.com/adrian3092/patch-pal/releases/latest"><strong>Download Latest Release</strong></a>
+    &nbsp;&middot;&nbsp;
+    <a href="#why-patch-pal">Why Patch Pal?</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#install">Install</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#cli">CLI &amp; Reports</a>
+    &nbsp;&middot;&nbsp;
+    <a href="#faq">FAQ</a>
+  </p>
+</div>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/updates-dark.png">
@@ -13,50 +40,66 @@ Built in C# on .NET 10 with a Fluent (WPF) interface. Light and dark themes. Zer
 
 ---
 
+## Why Patch Pal?
+
+Windows has great package managers, and full package-store GUIs like UniGetUI already exist. **Patch Pal is built for a narrower job—and tries to do it cleanly:**
+
+- **Focused strictly on patching, not an app store.** Open it, see what's outdated, click **Update all**, and close it. No package-browser clutter, ads, or background services.
+- **Registry-first inventory.** Reads the same Uninstall registry keys as **Programs and Features** (HKLM + HKCU + WOW6432Node) and cross-references **winget**, **Scoop**, and **Chocolatey** in parallel—so you see *every* installed app, including ones **Not tracked** by any package manager.
+- **Handles real-world winget quirks.** Detects when Windows silently holds a Store/MSIX update (such as ChatGPT or Claude) while the app is running in the background, and can close and finish it automatically. On ARM64 PCs, tells you when a failure is caused by a missing ARM64 installer instead of leaving you with a cryptic error.
+- **GUI for desktop users, CLI for automation.** Run interactive one-click updates in a native Fluent Windows 11 interface, or schedule headless `--export-html` / `--export-csv` audit reports via Task Scheduler.
+- **Trustworthy by default.** Authenticode code-signed releases (v2.3.0+), zero telemetry, open-source MIT license, and a self-contained .NET 10 binary with no runtime prerequisites.
+
 ## Features
 
-- Fluent (Windows 11-style) GUI with sidebar navigation: **Updates**, **All apps**, **History**, **Settings**.
-- Scans installed programs from the Windows registry (HKLM + HKCU + WOW6432Node).
-- Queries every package manager you have installed (winget / Scoop / Chocolatey) in parallel, so scans are fast.
-- Per-row and bulk updates with live in-place progress.
-- Persisted update history with captured failure logs for troubleshooting.
-- Export to **CSV** or a stand-alone **HTML report** via the CLI.
-- Headless CLI mode for scheduled tasks (`--no-gui`, `--export-csv`, `--export-html`).
-- Light / dark / system theme.
-- x64 and ARM64 builds.
+- **Native Windows 11 Fluent UI** (WPF on .NET 10) with light, dark, and system themes across **Updates**, **All apps**, **History**, and **Settings**.
+- **Parallel multi-manager scanning** across winget, Scoop, and Chocolatey—first scan typically finishes in 5–15 seconds.
+- **Per-app, selected, or bulk updates** with live in-place progress and persistent failure reasons that stay visible across rescans.
+- **Automatic held-update completion** for background Store/MSIX apps (configurable in Settings).
+- **Update history with full logs** so you can see what changed, when it ran, and why anything failed.
+- **Headless CLI & standalone reports** (`--no-gui`, `--export-csv`, `--export-html`) for scheduled tasks and patch audits.
+- **Native x64 and ARM64 builds** (Intel/AMD and Snapdragon Copilot+ PCs) with zero .NET prerequisites.
 
 ## Requirements
 
-- Windows 10 1809+ or Windows 11, **x64 or ARM64** (Snapdragon Copilot+ PCs, Windows Dev Kit, etc.).
-- At least one of these for update detection:
-  - [winget](https://learn.microsoft.com/windows/package-manager/winget/): pre-installed on modern Windows; otherwise install **App Installer** from the Microsoft Store.
-  - [Scoop](https://scoop.sh/): optional.
-  - [Chocolatey](https://chocolatey.org/): optional.
-- **No .NET runtime needed**: the exe is fully self-contained.
+- Windows 10 1809+ or Windows 11 (**x64** or **ARM64**).
+- At least one supported package manager for update detection:
+  - [winget](https://learn.microsoft.com/windows/package-manager/winget/) — pre-installed on modern Windows (otherwise install **App Installer** from the Microsoft Store).
+  - [Scoop](https://scoop.sh/) — optional.
+  - [Chocolatey](https://chocolatey.org/) — optional.
+- **No .NET runtime needed** — the release bundles everything it needs.
 
 ## Install
 
-Pick whichever you prefer; both ship from the same GitHub release page, per architecture.
+Download from the **[latest GitHub release](https://github.com/adrian3092/patch-pal/releases/latest)** (every release includes `SHA256SUMS.txt` and Authenticode signatures from v2.3.0+):
 
-### Installer (recommended for most users)
+| Format | Intel / AMD (x64) | ARM64 (Snapdragon, etc.) | Best for |
+|---|---|---|---|
+| **Installer** *(recommended)* | `PatchPal-Setup-x.y.z-x64.exe` | `PatchPal-Setup-x.y.z-arm64.exe` | Most users (installs to `Program Files`, adds Start menu shortcut, uninstalls via Windows Settings) |
+| **Portable zip** | `PatchPal-portable-x.y.z-x64.zip` | `PatchPal-portable-x.y.z-arm64.zip` | Manual placement in an admin-protected folder |
 
-Download the installer for your architecture from the [latest release](https://github.com/adrian3092/patch-pal/releases/latest):
+### Installer (recommended)
 
-- `PatchPal-Setup-x.y.z-x64.exe`: Intel/AMD PCs
-- `PatchPal-Setup-x.y.z-arm64.exe`: ARM PCs (Snapdragon, etc.)
+1. Download `PatchPal-Setup-x.y.z-x64.exe` (or `-arm64.exe`) from the [latest release](https://github.com/adrian3092/patch-pal/releases/latest).
+2. Run it, approve the UAC prompt, and finish the wizard.
+3. Launch **Patch Pal** from the Start menu.
 
-Run it, approve the administrator prompt, click through the wizard, and launch Patch Pal from the Start menu. Setup installs it for all users, into Program Files. To uninstall, use **Settings → Apps → Installed apps** as usual.
+> [!NOTE]
+> Patch Pal runs as administrator so package-manager upgrades don't trigger per-app UAC prompts. Setup installs it into `Program Files` (where only administrators can modify files) so non-admin processes can't tamper with the executable.
 
-Patch Pal runs as administrator, so its files must sit in a folder only an administrator can change; otherwise any program running under your normal account could swap them and get admin rights the next time you open Patch Pal. If you installed 2.1.0 or earlier "just for me" (into `%LOCALAPPDATA%\Programs\PatchPal`), setup removes that copy and keeps your settings and history. If it can't, it says so at the end; remove the old copy from **Settings → Apps → Installed apps**. Setup can't see that copy when a different administrator account approves the prompt; remove it the same way.
+<details>
+<summary>Upgrading from v2.1.0 or earlier ("just for me" install)</summary>
+
+If you previously installed v2.1.0 or earlier into `%LOCALAPPDATA%\Programs\PatchPal`, Setup removes that old copy automatically while keeping your settings and update history. If Setup can't remove it (for example, when a different admin account approves the UAC prompt), uninstall the old copy from **Settings → Apps → Installed apps**.
+
+</details>
 
 ### Portable zip
 
 1. Download `PatchPal-portable-x.y.z-x64.zip` (or `-arm64.zip`).
-2. Right-click the downloaded zip → **Properties** → tick **Unblock** → OK.
-3. Extract the whole folder, keeping `PatchPal.exe` and its DLLs together, somewhere only an administrator can change, such as a new folder under `C:\Program Files`. Not Downloads or the desktop: Patch Pal runs as administrator, and anything your normal account can change there could be swapped to get admin rights. If that's a hassle, use the installer.
+2. Right-click the zip → **Properties** → tick **Unblock** → **OK**.
+3. Extract the entire folder (keeping `PatchPal.exe` and its `*_cor3.dll` files together) into an admin-only directory such as `C:\Program Files\PatchPal` — not `Downloads` or your Desktop.
 4. Run **`PatchPal.exe`**.
-
-That's it. The first scan takes 5–15 seconds.
 
 ### From source
 
@@ -177,7 +220,7 @@ Scoop is a per-user tool, so Patch Pal runs it with your normal rights, not as a
 Each GitHub release includes a `SHA256SUMS.txt`. Verify a downloaded artifact:
 
 ```powershell
-Get-FileHash .\PatchPal-Setup-2.2.0-x64.exe -Algorithm SHA256
+Get-FileHash .\PatchPal-Setup-2.3.0-x64.exe -Algorithm SHA256
 ```
 
 Compare against the published hash before running. Releases from v2.3.0 on also carry an Authenticode signature; check the file's **Properties → Digital Signatures** tab. Releases up to v2.2.0 are unsigned.
@@ -196,7 +239,7 @@ dotnet publish src/PatchPal.App -c Release -r win-x64 --self-contained `
 
 # Build the installer (requires Inno Setup 6 installed)
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-  /DMyAppVersion=2.2.0 /DMyAppArch=x64 /DMySourceDir=..\dist\publish-x64 `
+  /DMyAppVersion=2.3.0 /DMyAppArch=x64 /DMySourceDir=..\dist\publish-x64 `
   installer\setup.iss
 ```
 
