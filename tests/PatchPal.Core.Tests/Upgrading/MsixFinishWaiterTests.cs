@@ -75,11 +75,13 @@ public class MsixFinishWaiterTests
     [Fact]
     public async Task InstalledJustAsTheTimeLimitHits_IsSuccess()
     {
-        // The last check happens after the limit, so a late install still counts.
+        // The last check happens after the limit, so a late install still counts. The poll is far
+        // longer than the limit, so that last check is the only one. "Installed" turns true at half
+        // the limit: a timer can fire a few milliseconds early, so the full limit would be flaky.
         var limit = TimeSpan.FromMilliseconds(100);
         var started = DateTime.UtcNow;
         var result = await MsixFinishWaiter.WaitAsync(
-            NeverReplies, () => DateTime.UtcNow - started >= limit, TimeSpan.FromSeconds(10), limit);
+            NeverReplies, () => DateTime.UtcNow - started >= limit / 2, TimeSpan.FromSeconds(10), limit);
         Assert.True(result.Success);
     }
 
