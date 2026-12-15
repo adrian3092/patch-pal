@@ -23,6 +23,14 @@ public class ChocoOutputParserTests
     }
 
     [Fact]
+    public void Parse_LeavesOutPinnedPackages()
+    {
+        // A pin means "keep this version"; choco upgrade skips it, so offering it would fail every time.
+        var result = ChocoOutputParser.Parse("7zip|23.1.0|24.8.0|true\ngit.install|2.44.0|2.45.2|False\nold|1.0|2.0\n");
+        Assert.Equal(["git.install", "old"], result.Select(r => r.Name));
+    }
+
+    [Fact]
     public void Parse_SkipsLinesWithTooFewFields()
     {
         var result = ChocoOutputParser.Parse("garbage line\nok|1.0|2.0|false\n");

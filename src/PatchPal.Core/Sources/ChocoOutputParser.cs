@@ -15,6 +15,8 @@ public static class ChocoOutputParser
             if (string.IsNullOrWhiteSpace(line)) continue;
             var parts = line.Split('|');
             if (parts.Length < 3) continue;
+            // A pinned package stays at its version on purpose, and choco upgrade skips it.
+            if (parts.Length > 3 && parts[3].Trim().Equals("true", StringComparison.OrdinalIgnoreCase)) continue;
             var name = parts[0].Trim();
             upgrades.Add(new UpgradeCandidate(name, name, parts[1].Trim(), parts[2].Trim(), "chocolatey"));
         }
