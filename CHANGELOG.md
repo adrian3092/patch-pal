@@ -6,20 +6,48 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
-### Fixed
-- Store-style (MSIX) apps that keep running in the background, such as ChatGPT and Claude, no
-  longer show "Updated" when nothing changed. winget reports success for them, but Windows only
-  downloads the update and holds it until the app closes. Patch Pal now checks, and such a row
-  says the update is waiting for the app to close. History records it the same way.
+### Security
+- A CSV report could run a formula when opened in a spreadsheet: any program can name itself
+  something like `=HYPERLINK(...)` in its Windows uninstall entry. Cells that start with `=`, `+`,
+  `-`, `@`, a tab or a carriage return now start with an apostrophe, so they show as text.
+- A package id or source name starting with `-` is refused, so it can't be read by winget, Scoop
+  or Chocolatey as an option.
+- The release build is harder to tamper with: every GitHub Action is pinned to a specific commit,
+  the code-signing sign-in is available only to the job that builds and signs, and the release is
+  created in a separate job without it. Dependabot proposes updates to the pinned actions and to
+  NuGet packages.
 
 ### Added
-- Patch Pal now finishes those updates itself: it closes the app, including anything it runs in
-  the background, and installs the update that was already downloaded, in the same batch. The
-  Update all prompt says so. Unsaved work in the app is lost.
+- Patch Pal now finishes held updates itself (see Fixed): it closes the app, including anything it
+  runs in the background, and installs the update that was already downloaded, in the same batch.
+  The Update all prompt says so. Unsaved work in the app is lost.
 - Settings > Updating > **Close running apps to finish their updates** (on by default). Turned
   off, such a row waits instead and offers a **Close app and finish** button, which asks first.
   If Windows doesn't report back, Patch Pal checks whether the update is in place, and gives up
   with a message after 5 minutes instead of waiting forever.
+- When Patch Pal itself has an update in winget, its row offers **Update and restart**: Patch Pal
+  closes, winget installs the update, and Patch Pal opens again. Its installer has to close the
+  running app, so this update is never part of Update all or Update selected.
+
+### Fixed
+- Store-style (MSIX) apps that keep running in the background, such as ChatGPT and Claude, no
+  longer show "Updated" when nothing changed. winget reports success for them, but Windows only
+  downloads the update and holds it until the app closes. Patch Pal now checks, and such a row
+  says the update is waiting for the app to close. History marks it as waiting (◷) with the
+  message shown, not as a failure.
+- If Patch Pal can't look at the downloaded Store packages, it no longer reports a plain
+  "Updated": it says to close the app if the version doesn't change.
+- When Patch Pal runs as a different account than the person signed in (an admin typed their
+  password at the prompt), it doesn't close apps or finish held updates for that other account.
+- Chocolatey packages you pinned are no longer offered as updates. `choco upgrade` skips them, so
+  they failed every time.
+- `--export-csv` together with `--export-html` writes both reports. Only the CSV was written.
+- The Updates page has one busy state: Scan is off while updates run, and the update buttons are
+  off during a scan or a batch instead of doing nothing when clicked.
+- Switching the theme to System on the Settings page now follows Windows from then on, and
+  switching away from System stops Windows changes from overriding your choice.
+- Temp files left behind when a save was interrupted (by a crash or power cut) are cleaned up
+  when Patch Pal starts.
 
 ## [2.3.0] - 2026-11-12
 
