@@ -1,4 +1,4 @@
-using PatchPal.Core.Upgrading;
+﻿using PatchPal.Core.Upgrading;
 
 namespace PatchPal.Core.Tests.Upgrading;
 
@@ -10,6 +10,8 @@ public class PackageIdValidatorTests
     [InlineData("Microsoft.DotNet.DesktopRuntime.8")]
     [InlineData("git.install")]                        // choco-style
     [InlineData("extras-app_name")]                    // scoop-style with _ and -
+    [InlineData("7zip")]
+    [InlineData("a-")]
     public void IsSafe_AcceptsLegitimateIds(string id)
         => Assert.True(PackageIdValidator.IsSafe(id));
 
@@ -23,6 +25,8 @@ public class PackageIdValidatorTests
     [InlineData(null)]
     [InlineData("Git.Git\n")]   // trailing newline must not slip through \z
     [InlineData("пакет")]       // non-ASCII ids are rejected
+    [InlineData("--force")]     // a leading dash would be read as an option, not an id
+    [InlineData("-h")]
     public void IsSafe_RejectsInjectionAttempts(string? id)
         => Assert.False(PackageIdValidator.IsSafe(id));
 }

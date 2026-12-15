@@ -1,4 +1,4 @@
-using PatchPal.Core.Export;
+﻿using PatchPal.Core.Export;
 using PatchPal.Core.Models;
 
 namespace PatchPal.Core.Tests.Export;
@@ -21,6 +21,32 @@ public class ExporterTests
         // Comma-containing and quote-containing fields are quoted with doubled quotes:
         Assert.Contains("\"The Git \"\"Team\"\", Inc.\"", lines[1]);
         Assert.Contains("\"Evil, Corp\"", lines[2]);
+    }
+
+    [Theory]
+    [InlineData("=HYPERLINK(\"http://x\")")]
+    [InlineData("+cmd|' /C calc'!A0")]
+    [InlineData("-2+3")]
+    [InlineData("@SUM(A1)")]
+    [InlineData("\tTabbed")]
+    [InlineData("\rReturn")]
+    public void Csv_NeutralisesCellsASpreadsheetWouldRunAsAFormula(string name)
+    {
+        // Program names come from any installer's registry entry, so a crafted one must not
+        // become a live formula when the report is opened in Excel.
+        var row = Rows[0] with { Name = name };
+
+        var line = CsvExporter.Render([row]).Split('\n')[1];
+
+        var cell = line.StartsWith('"') ? line[1..] : line;
+        Assert.StartsWith("'" + name[..1], cell);
+    }
+
+    [Fact]
+    public void Csv_LeavesOrdinaryValuesAlone()
+    {
+        var line = CsvExporter.Render([Rows[0] with { Name = "7-Zip" }]).Split('\n')[1];
+        Assert.StartsWith("7-Zip,", line);
     }
 
     [Fact]

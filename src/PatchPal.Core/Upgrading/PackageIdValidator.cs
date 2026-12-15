@@ -7,12 +7,13 @@ namespace PatchPal.Core.Upgrading;
 /// dotnet-sdk, git.install). Restrict to that charset so a crafted name can never inject
 /// extra arguments or shell commands into an elevated installer call.
 /// Whitelist, not blacklist: anything with a space, quote, ';', '&amp;', '$', '(', '`'
-/// or other metacharacter is rejected.
+/// or other metacharacter is rejected. An id may not start with '-', which the package manager
+/// would read as an option.
 /// </summary>
 public static partial class PackageIdValidator
 {
     public static bool IsSafe(string? id) => id is not null && SafeId().IsMatch(id);
 
-    [GeneratedRegex(@"^[A-Za-z0-9_.+-]+\z")]
+    [GeneratedRegex(@"^[A-Za-z0-9_.+][A-Za-z0-9_.+-]*\z")]
     private static partial Regex SafeId();
 }

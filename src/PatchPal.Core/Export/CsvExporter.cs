@@ -23,7 +23,17 @@ public static class CsvExporter
         => File.WriteAllText(path, Render(rows), Encoding.UTF8);
 
     private static string Quote(string field)
-        => field.Contains(',') || field.Contains('"') || field.Contains('\n') || field.Contains('\r')
+    {
+        field = Neutralise(field);
+        return field.Contains(',') || field.Contains('"') || field.Contains('\n') || field.Contains('\r')
             ? $"\"{field.Replace("\"", "\"\"")}\""
             : field;
+    }
+
+    // Names come from any program's registry entry. A cell a spreadsheet would read as a formula
+    // gets a leading apostrophe, so opening the report can't run it (OWASP CSV injection).
+    private static string Neutralise(string field)
+        => field.Length > 0 && FormulaStarts.Contains(field[0]) ? "'" + field : field;
+
+    private static readonly char[] FormulaStarts = ['=', '+', '-', '@', '\t', '\r'];
 }
