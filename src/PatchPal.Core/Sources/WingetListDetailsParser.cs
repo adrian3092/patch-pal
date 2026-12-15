@@ -13,11 +13,28 @@ public static partial class WingetListDetailsParser
     [GeneratedRegex(@"MSIX\\(?<full>\S+)", RegexOptions.CultureInvariant)]
     private static partial Regex MsixIdentifier();
 
-    /// <summary>The installed MSIX package, or null when the output isn't about an MSIX install of that id.</summary>
+    // A package's block starts with "Name [Id]". Labeled lines have a colon before any bracket.
+    [GeneratedRegex(@"^[^:]+\s\[(?<id>[^\[\]\s]+)\]$", RegexOptions.CultureInvariant)]
+    private static partial Regex BlockHeader();
+
+    /// <summary>
+    /// The installed MSIX package, or null when the output isn't about an MSIX install of that id.
+    /// Only the block for that id is read, so another package's identifier is never taken.
+    /// </summary>
     public static MsixPackageName? InstalledMsix(string output, string packageId)
     {
-        if (!output.Contains($"[{packageId}]", StringComparison.OrdinalIgnoreCase)) return null;
-        var m = MsixIdentifier().Match(output);
-        return m.Success ? MsixPackageName.TryParse(m.Groups["full"].Value) : null;
+        var inBlock = false;
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (BlockHeader().Match(line) is { Success: true } header)
+            {
+                inBlock = header.Groups["id"].Value.Equals(packageId, StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (inBlock && MsixIdentifier().Match(line) is { Success: true } m)
+                return MsixPackageName.TryParse(m.Groups["full"].Value);
+        }
+        return null;
     }
 }

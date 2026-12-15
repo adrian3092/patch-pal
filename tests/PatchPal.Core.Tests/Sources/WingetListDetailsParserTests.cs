@@ -51,6 +51,43 @@ public class WingetListDetailsParserTests
         => Assert.Null(WingetListDetailsParser.InstalledMsix(ChatGpt, "Anthropic.Claude"));
 
     [Fact]
+    public void AnotherPackagesMsixLine_BeforeTheRightBlock_IsNotTaken()
+    {
+        const string two = """
+            Codex Helper [OpenAI.CodexHelper]
+            Version: 1.0.0.0
+            Local Identifier: MSIX\OpenAI.CodexHelper_1.0.0.0_x64__2p2nqsd0c76g0
+
+            ChatGPT [OpenAI.ChatGPT]
+            Version: 26.1106.6628.0
+            Local Identifier: MSIX\OpenAI.Codex_26.1106.6628.0_x64__2p2nqsd0c76g0
+            """;
+        var package = WingetListDetailsParser.InstalledMsix(two, "OpenAI.ChatGPT");
+        Assert.Equal("OpenAI.Codex_26.1106.6628.0_x64__2p2nqsd0c76g0", package?.FullName);
+    }
+
+    [Fact]
+    public void AnotherPackagesMsixLine_AfterANonMsixBlock_IsNotTaken()
+    {
+        const string two = """
+            Git [Git.Git]
+            Version: 2.47.0
+            Local Identifier: ARP\Machine\X64\Git_is1
+
+            Codex Helper [OpenAI.CodexHelper]
+            Local Identifier: MSIX\OpenAI.CodexHelper_1.0.0.0_x64__2p2nqsd0c76g0
+            """;
+        Assert.Null(WingetListDetailsParser.InstalledMsix(two, "Git.Git"));
+    }
+
+    [Fact]
+    public void ProgressSpinnerBeforeTheHeader_IsTolerated()
+    {
+        var spun = "\r   - \r   \\ \r   | \r" + ChatGpt;
+        Assert.NotNull(WingetListDetailsParser.InstalledMsix(spun, "OpenAI.ChatGPT"));
+    }
+
+    [Fact]
     public void NoMatch_IsIgnored()
         => Assert.Null(WingetListDetailsParser.InstalledMsix("No installed package found matching input criteria.", "OpenAI.ChatGPT"));
 }
