@@ -42,6 +42,29 @@ public class CliRunnerTests
     }
 
     [Fact]
+    public async Task BothExports_WritesBothFiles()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var csv = Path.Combine(dir.FullName, "r.csv");
+            var html = Path.Combine(dir.FullName, "r.html");
+            var service = new ScanService(new FakePrograms(), [new WingetSource(new FakeRunner())]);
+
+            var code = await CliRunner.RunAsync(CliOptions.Parse(["--export-csv", csv, "--export-html", html]), service,
+                () => new AppSettings(), new StringWriter(), new StringWriter());
+
+            Assert.Equal(0, code);
+            Assert.True(File.Exists(csv));
+            Assert.True(File.Exists(html));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Headless_SettingsItCannotRead_WarnsAndUsesDefaults()
     {
         var service = new ScanService(new FakePrograms(), [new WingetSource(new FakeRunner())]);

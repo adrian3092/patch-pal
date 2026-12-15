@@ -61,14 +61,14 @@ public static class CliRunner
             {
                 CsvExporter.Write(result.Rows, options.ExportCsv);
                 output.WriteLine($"CSV written to {options.ExportCsv}");
-                return 0;
             }
             if (options.ExportHtml is not null)
             {
                 HtmlExporter.Write(result.Rows, options.ExportHtml);
                 output.WriteLine($"HTML written to {options.ExportHtml}");
-                return 0;
             }
+            if (options.ExportCsv is not null || options.ExportHtml is not null)
+                return 0;
 
             PrintTable(result, output);
             return 0;
