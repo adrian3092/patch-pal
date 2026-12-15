@@ -92,6 +92,12 @@
                                                Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                                                CommandParameter="{Binding}"
                                                Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}" />
+                                    <!-- Patch Pal's own update: its installer closes the app, so it runs on its own. -->
+                                    <ui:Button Content="Update and restart"
+                                               Command="{Binding DataContext.UpdateSelfCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                               CommandParameter="{Binding}"
+                                               ToolTip="Closes Patch Pal, installs the update, and opens Patch Pal again."
+                                               Visibility="{Binding CanSelfUpdate, Converter={StaticResource BoolToVis}}" />
                                     <!-- Waiting: Windows holds a downloaded MSIX update until the app closes. -->
                                     <ui:Button Content="Close app and finish"
                                                Command="{Binding DataContext.FinishOneCommand, RelativeSource={RelativeSource AncestorType=Page}}"

@@ -34,6 +34,16 @@ public sealed partial class UpdatesViewModel : ObservableObject
     /// <summary>Asks the user before closing an app to finish its update; the page wires a dialog, tests stub it.</summary>
     public Func<string, Task<bool>> ConfirmCloseInteraction { get; set; } = _ => Task.FromResult(true);
 
+    /// <summary>Asks before Patch Pal closes to update itself.</summary>
+    public Func<string, Task<bool>> ConfirmSelfUpdateInteraction { get; set; } = _ => Task.FromResult(true);
+
+    /// <summary>Starts Patch Pal's own update and closes the app. Tests replace it.</summary>
+    public Action StartSelfUpdateInteraction { get; set; } = () =>
+    {
+        SelfUpdate.Start(Environment.ProcessPath ?? "");
+        System.Windows.Application.Current?.Shutdown();
+    };
+
     /// <summary>Fires after a batch finishes so the page can show a snackbar summary.</summary>
     public event Action<BatchSummary>? BatchCompleted;
 
@@ -204,6 +214,27 @@ public sealed partial class UpdatesViewModel : ObservableObject
     [RelayCommand]
     public Task UpdateOneAsync(UpdateRowViewModel row)
         => row.CanUpdate ? RunBatchAsync([row], null) : Task.CompletedTask;
+
+    /// <summary>
+    /// Updates Patch Pal itself: its installer has to close the app, so the update runs on its own
+    /// after Patch Pal exits, and Patch Pal opens again when it's done.
+    /// </summary>
+    [RelayCommand]
+    public async Task UpdateSelfAsync(UpdateRowViewModel row)
+    {
+        if (!row.CanSelfUpdate || IsUpdating) return;
+        if (!await ConfirmSelfUpdateInteraction(
+                $"Patch Pal will close, install version {row.Available}, and open again. Continue?")) return;
+        try
+        {
+            StartSelfUpdateInteraction();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            row.State = RowState.Failed;
+            row.StateMessage = $"Couldn't start the update: {ex.Message}";
+        }
+    }
 
     /// <summary>
     /// Closes the app and installs the update Windows was holding for it, once the user agrees:

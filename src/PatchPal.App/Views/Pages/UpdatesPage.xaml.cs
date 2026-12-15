@@ -16,6 +16,7 @@ public partial class UpdatesPage
 
         _viewModel.ConfirmInteraction = prompt => ConfirmAsync(prompt, "Update");
         _viewModel.ConfirmCloseInteraction = prompt => ConfirmAsync(prompt, "Close and finish");
+        _viewModel.ConfirmSelfUpdateInteraction = prompt => ConfirmAsync(prompt, "Update and restart");
 
         _viewModel.BatchCompleted += summary =>
         {
