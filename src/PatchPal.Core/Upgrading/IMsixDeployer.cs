@@ -11,8 +11,10 @@ public interface IMsixDeployer
 {
     /// <summary>
     /// The newest later version of <paramref name="installed"/> that is downloaded and unpacked on
-    /// this PC, waiting to be installed; null when there is none or the PC can't be checked.
+    /// this PC, waiting to be installed; null when there is none.
     /// </summary>
+    /// <exception cref="UnauthorizedAccessException">The downloaded packages can't be listed.</exception>
+    /// <exception cref="IOException">The downloaded packages can't be listed.</exception>
     MsixPackageName? FindStagedUpdate(MsixPackageName installed);
 
     /// <summary>

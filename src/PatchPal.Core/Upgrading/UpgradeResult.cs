@@ -19,4 +19,10 @@ public sealed record UpgradeResult(
     public MsixPackageName? WaitingPackage { get; init; }
 
     public bool IsWaiting => WaitingPackage is not null;
+
+    /// <summary>
+    /// Succeeded by the package manager's account, but whether Windows is holding the update
+    /// until the app closes couldn't be checked. <see cref="Message"/> says what to do.
+    /// </summary>
+    public bool MayBeHeld { get; init; }
 }

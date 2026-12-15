@@ -11,8 +11,11 @@ public sealed class FakeMsixDeployer : IMsixDeployer
 
     public List<string> Finished { get; } = [];
 
+    /// <summary>Thrown by <see cref="FindStagedUpdate"/>, as when WindowsApps can't be read.</summary>
+    public Exception? FindError { get; set; }
+
     public MsixPackageName? FindStagedUpdate(MsixPackageName installed)
-        => MsixPackageName.NewestUpdate(installed, Staged);
+        => FindError is null ? MsixPackageName.NewestUpdate(installed, Staged) : throw FindError;
 
     public Task<MsixFinishResult> FinishClosingAppAsync(MsixPackageName package, CancellationToken ct = default)
     {

@@ -48,7 +48,24 @@ public class BatchUpgradeRunnerTests : IDisposable
         Assert.True(finished.Success);
         var entries = history.Load();
         Assert.Equal([false, true], entries.Select(e => e.Success));
+        Assert.Equal([true, false], entries.Select(e => e.Waiting));
         Assert.Contains("waiting for ChatGPT to close", entries[0].Message);
+    }
+
+    [Fact]
+    public async Task AnUpdateThatCouldNotBeChecked_IsRecordedWithItsNote()
+    {
+        var fake = new FakeProcessRunner { StdOut = WingetListDetailsParserTests.ChatGpt };
+        var msix = new FakeMsixDeployer { FindError = new UnauthorizedAccessException("denied") };
+        var history = new HistoryStore(_dir.FullName);
+        var batch = new BatchUpgradeRunner(new UpgradeRunner([new WingetSource(fake)], msix: msix), history);
+
+        await batch.RunAsync([new BatchItem("winget", "OpenAI.ChatGPT", "ChatGPT", "1", "2")]);
+
+        var entry = Assert.Single(history.Load());
+        Assert.True(entry.Success);
+        Assert.True(entry.MayBeHeld);
+        Assert.False(entry.Waiting);
     }
 
     [Fact]

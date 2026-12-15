@@ -52,6 +52,14 @@
                                                                             <Setter Property="Text" Value="✕" />
                                                                             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                                                                         </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding MayBeHeld}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Waiting}" Value="True">
+                                                                            <Setter Property="Text" Value="◷" />
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                            <Setter Property="ToolTip" Value="Waiting for the app to close" />
+                                                                        </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </TextBlock.Style>
@@ -69,7 +77,7 @@
                                                         <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
                                                             <Setter Property="Visibility" Value="Collapsed" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Success}" Value="False">
+                                                                <DataTrigger Binding="{Binding HasDetails}" Value="True">
                                                                     <Setter Property="Visibility" Value="Visible" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>

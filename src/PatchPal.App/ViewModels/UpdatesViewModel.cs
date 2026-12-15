@@ -168,6 +168,12 @@ public sealed partial class UpdatesViewModel : ObservableObject
 
     private static string OutcomeKey(UpdateRowViewModel row) => $"{row.Source}|{row.Row.PackageId}|{row.Available}";
 
+    // The row's one-line result. A success Patch Pal couldn't confirm says what to do if it didn't take.
+    private static string Outcome(UpgradeResult result)
+        => !result.Success ? result.Message
+            : result.MayBeHeld ? $"Updated. If the version doesn't change, close {result.Name}."
+            : "Updated";
+
     private UpdateRowViewModel CurrentRow(UpdateRowViewModel row)
         => Rows.Contains(row) ? row : Rows.FirstOrDefault(r => OutcomeKey(r) == OutcomeKey(row)) ?? row;
 
@@ -221,7 +227,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             // A scan started meanwhile rebuilds the list; the result goes on the row now showing.
             row = CurrentRow(row);
             row.State = result.Success ? RowState.Succeeded : RowState.Failed;
-            row.StateMessage = result.Success ? "Updated" : result.Message;
+            row.StateMessage = Outcome(result);
             row.Log = result.Log;
             row.WaitingPackage = null;
             BatchCompleted?.Invoke(new BatchSummary(result.Success ? 1 : 0, result.Success ? 0 : 1, result.HistoryError));
@@ -272,7 +278,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
                     var row = byKey[$"{item.Source}|{item.PackageId}"];
                     row.State = result.IsWaiting ? RowState.Waiting
                         : result.Success ? RowState.Succeeded : RowState.Failed;
-                    row.StateMessage = result.Success ? "Updated" : result.Message;
+                    row.StateMessage = Outcome(result);
                     row.Log = result.Log;
                     row.WaitingPackage = result.WaitingPackage;
                 }),

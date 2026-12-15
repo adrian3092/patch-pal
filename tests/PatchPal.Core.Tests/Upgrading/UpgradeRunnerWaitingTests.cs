@@ -67,6 +67,22 @@ public class UpgradeRunnerWaitingTests
     }
 
     [Fact]
+    public async Task DownloadsFolderUnreadable_SaysTheUpdateMayBeHeld()
+    {
+        // Not knowing must not read as a plain "Succeeded": that is the false success this check exists for.
+        var (runner, _, msix) = Setup();
+        msix.FindError = new UnauthorizedAccessException("Access to the path is denied.");
+
+        var result = await runner.UpgradeAsync("winget", Id, "ChatGPT");
+
+        Assert.True(result.Success);
+        Assert.False(result.IsWaiting);
+        Assert.Contains("couldn't check", result.Message);
+        Assert.Contains("close ChatGPT", result.Message);
+        Assert.Contains("Access to the path is denied.", result.Log);
+    }
+
+    [Fact]
     public async Task NotAnMsixApp_KeepsWingetsResult()
     {
         var (runner, fake, _) = Setup();

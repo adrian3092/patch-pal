@@ -21,21 +21,17 @@ public sealed class MsixDeployer : IMsixDeployer
     // Looks at what is unpacked on disk rather than guessing the name from winget's version text,
     // which often differs from the package's own version or architecture. Packages moved to
     // another drive aren't found here; such updates keep winget's own result. Listing WindowsApps
-    // needs admin rights, which the app has; without them the check finds nothing.
+    // needs admin rights, which the app has; without them this throws, and the caller says it
+    // couldn't check.
     public MsixPackageName? FindStagedUpdate(MsixPackageName installed)
     {
-        try
-        {
-            // The name and publisher id are validated by MsixPackageName, so they hold no wildcards.
-            var folders = Directory.EnumerateDirectories(_packageRoot, $"{installed.Name}_*_{installed.PublisherId}")
-                .Select(Path.GetFileName)
-                .OfType<string>();
-            return MsixPackageName.NewestUpdate(installed, folders);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        if (!Directory.Exists(_packageRoot)) return null;
+        // The name and publisher id are validated by MsixPackageName, so they hold no wildcards.
+        var folders = Directory.EnumerateDirectories(_packageRoot, $"{installed.Name}_*_{installed.PublisherId}")
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToList();
+        return MsixPackageName.NewestUpdate(installed, folders);
     }
 
     public Task<MsixFinishResult> FinishClosingAppAsync(MsixPackageName package, CancellationToken ct = default)

@@ -65,7 +65,11 @@ public sealed class BatchUpgradeRunner(UpgradeRunner runner, HistoryStore histor
         {
             history.Append(new HistoryEntry(
                 DateTimeOffset.Now, item.Name, item.PackageId, item.Source,
-                item.FromVersion, item.ToVersion, result.Success, result.Message, result.Log));
+                item.FromVersion, item.ToVersion, result.Success, result.Message, result.Log)
+            {
+                Waiting = result.IsWaiting,
+                MayBeHeld = result.MayBeHeld,
+            });
             return result;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -37,6 +37,28 @@ public class HistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Waiting_AndMayBeHeld_SurviveASaveAndLoad()
+    {
+        Store().Append(Entry("ChatGPT", success: false) with { Waiting = true });
+        Store().Append(Entry("Claude") with { MayBeHeld = true });
+        var all = Store().Load();
+        Assert.True(all[0].Waiting);
+        Assert.True(all[1].MayBeHeld);
+    }
+
+    [Fact]
+    public void EntriesWrittenBeforeWaitingExisted_LoadAsNotWaiting()
+    {
+        File.WriteAllText(HistoryPath, """
+            [{"Timestamp":"2026-11-12T10:00:00+00:00","Name":"Git","PackageId":"Git.Git","Source":"winget",
+              "FromVersion":"2.46","ToVersion":"2.47","Success":true,"Message":"Succeeded.","Log":""}]
+            """);
+        var entry = Assert.Single(Store().Load());
+        Assert.False(entry.Waiting);
+        Assert.False(entry.MayBeHeld);
+    }
+
+    [Fact]
     public void Clear_EmptiesTheLog()
     {
         var store = Store();

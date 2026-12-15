@@ -56,10 +56,16 @@ public sealed class UpgradeRunner(
                 log = $"{log}\n\n{source}: {message}".Trim();
                 message = NoArm64InstallerMessage;
             }
-            if (proc.ExitCode == 0 && await WaitingMsixAsync(src, packageId, ct) is { } waiting)
+            if (proc.ExitCode == 0)
             {
-                return new UpgradeResult(displayName, packageId, source, false, proc.ExitCode,
-                    WaitingMessage(displayName), log) { WaitingPackage = waiting };
+                var check = await CheckMsixAsync(src, packageId, ct);
+                if (check.Waiting is { } waiting)
+                    return new UpgradeResult(displayName, packageId, source, false, proc.ExitCode,
+                        WaitingMessage(displayName), log) { WaitingPackage = waiting };
+                if (check.Error is { } error)
+                    return new UpgradeResult(displayName, packageId, source, true, proc.ExitCode,
+                        UncheckedMessage(displayName), $"{log}\n\nCouldn't look for a held update: {error}".Trim())
+                    { MayBeHeld = true };
             }
             return new UpgradeResult(displayName, packageId, source,
                 proc.ExitCode == 0, proc.ExitCode, message, log);
@@ -97,21 +103,38 @@ public sealed class UpgradeRunner(
         return new UpgradeResult(displayName, packageId, source, result.Success, null, result.Message, log);
     }
 
+    internal static string UncheckedMessage(string displayName) =>
+        $"Succeeded, but Patch Pal couldn't check whether Windows is holding the update until {displayName} closes. " +
+        $"If the version doesn't change, close {displayName} and Windows will finish it.";
+
+    private sealed record MsixCheck(MsixPackageName? Waiting, string? Error);
+
+    private static readonly MsixCheck NothingHeld = new(null, null);
+
     // The update is on hold when a later version of the installed package is already unpacked on
     // disk, waiting to be installed. What's on disk decides, not winget's version text, which can
     // differ from the package's own version or architecture.
-    private async Task<MsixPackageName?> WaitingMsixAsync(IPackageSource src, string packageId, CancellationToken ct)
+    private async Task<MsixCheck> CheckMsixAsync(IPackageSource src, string packageId, CancellationToken ct)
     {
-        if (msix is null || src is not IInstalledMsixLookup lookup) return null;
+        if (msix is null || src is not IInstalledMsixLookup lookup) return NothingHeld;
+        MsixPackageName? installed;
         try
         {
-            return await lookup.InstalledMsixAsync(packageId, ct) is { } installed
-                ? msix.FindStagedUpdate(installed)
-                : null;
+            installed = await lookup.InstalledMsixAsync(packageId, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return null;   // the check is a courtesy; winget's own result still stands
+            return NothingHeld;   // not known to be an MSIX app; winget's own result stands
+        }
+        if (installed is null) return NothingHeld;
+        try
+        {
+            return new MsixCheck(msix.FindStagedUpdate(installed), null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // An MSIX app whose downloads can't be seen: say so rather than claim plain success.
+            return new MsixCheck(null, ex.Message);
         }
     }
 

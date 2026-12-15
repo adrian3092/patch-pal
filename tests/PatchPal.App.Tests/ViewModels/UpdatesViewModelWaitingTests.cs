@@ -54,6 +54,18 @@ public class UpdatesViewModelWaitingTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateThatCouldNotBeChecked_SaysWhatToDoIfTheVersionStays()
+    {
+        var (vm, msix, _) = Setup();
+        msix.FindError = new UnauthorizedAccessException("denied");
+
+        var row = await UpdateAsync(vm);
+
+        Assert.Equal(RowState.Succeeded, row.State);
+        Assert.Contains("close ChatGPT", row.StateMessage);
+    }
+
+    [Fact]
     public async Task Rescan_KeepsTheWaitingRow()
     {
         // The page rescans after a batch, and the held update is still listed: the button must stay.
@@ -210,7 +222,9 @@ public class UpdatesViewModelWaitingTests : IDisposable
     {
         public MsixFinishResult Result { get; set; } = new(true, "Succeeded.");
         public List<string> Finished { get; } = [];
-        public MsixPackageName? FindStagedUpdate(MsixPackageName installed) => MsixPackageName.NewestUpdate(installed, [Staged]);
+        public Exception? FindError { get; set; }
+        public MsixPackageName? FindStagedUpdate(MsixPackageName installed)
+            => FindError is null ? MsixPackageName.NewestUpdate(installed, [Staged]) : throw FindError;
 
         /// <summary>Runs while the app is being closed, to stand in for something happening meanwhile.</summary>
         public Func<Task>? WhileFinishing { get; set; }
