@@ -54,11 +54,23 @@ public sealed partial class UpdatesViewModel : ObservableObject
     private string _filterText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanActOnRows))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateAllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateSelectedCommand))]
     private bool _isScanning;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanActOnRows))]
     [NotifyCanExecuteChangedFor(nameof(UpdateAllCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ScanCommand))]
     private bool _isUpdating;
+
+    /// <summary>
+    /// Row buttons and batch commands are on: neither a scan nor a batch is running. A scan rebuilds
+    /// the list a batch is working through, so the two never overlap.
+    /// </summary>
+    public bool CanActOnRows => !IsScanning && !IsUpdating;
 
     [ObservableProperty]
     private string _lastScanText = "Not scanned yet";
@@ -107,7 +119,8 @@ public sealed partial class UpdatesViewModel : ObservableObject
     }
 
     // Concurrent: while a scan runs the button reads "Cancel", and pressing it re-enters here to cancel.
-    [RelayCommand(AllowConcurrentExecutions = true)]
+    // Off during a batch; the batch rescans by itself when it ends.
+    [RelayCommand(AllowConcurrentExecutions = true, CanExecute = nameof(CanScan))]
     public async Task ScanAsync()
     {
         if (IsScanning)                                            // Scan button doubles as Cancel
@@ -200,9 +213,11 @@ public sealed partial class UpdatesViewModel : ObservableObject
     public Task UpdateAllAsync()
         => RunBatchAsync(Rows.Where(r => r.CanUpdate).ToList(), $"Update all {UpdatableCount} packages?");
 
-    private bool CanUpdateAll() => UpdatableCount > 0 && !IsUpdating;
+    private bool CanUpdateAll() => UpdatableCount > 0 && CanActOnRows;
 
-    [RelayCommand]
+    private bool CanScan() => !IsUpdating;
+
+    [RelayCommand(CanExecute = nameof(CanActOnRows))]
     public Task UpdateSelectedAsync()
     {
         var selected = Rows.Where(r => r.IsSelected && r.CanUpdate).ToList();
@@ -222,7 +237,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     [RelayCommand]
     public async Task UpdateSelfAsync(UpdateRowViewModel row)
     {
-        if (!row.CanSelfUpdate || IsUpdating) return;
+        if (!row.CanSelfUpdate || !CanActOnRows) return;
         if (!await ConfirmSelfUpdateInteraction(
                 $"Patch Pal will close, install version {row.Available}, and open again. Continue?")) return;
         try
@@ -276,7 +291,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
 
     private async Task RunBatchAsync(IReadOnlyList<UpdateRowViewModel> rows, string? confirmPrompt)
     {
-        if (rows.Count == 0 || IsUpdating) return;
+        if (rows.Count == 0 || !CanActOnRows) return;
         var closeApps = _settings().CloseAppsToFinishUpdates;
         if (confirmPrompt is not null && closeApps)
             confirmPrompt += " Store apps that are running, such as ChatGPT, may be closed to finish their updates.";

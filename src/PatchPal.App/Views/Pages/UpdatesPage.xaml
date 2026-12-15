@@ -90,17 +90,20 @@
                                          Updating: progress. Succeeded: check. -->
                                     <ui:Button Content="Update"
                                                Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                               IsEnabled="{Binding DataContext.CanActOnRows, RelativeSource={RelativeSource AncestorType=Page}}"
                                                CommandParameter="{Binding}"
                                                Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}" />
                                     <!-- Patch Pal's own update: its installer closes the app, so it runs on its own. -->
                                     <ui:Button Content="Update and restart"
                                                Command="{Binding DataContext.UpdateSelfCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                               IsEnabled="{Binding DataContext.CanActOnRows, RelativeSource={RelativeSource AncestorType=Page}}"
                                                CommandParameter="{Binding}"
                                                ToolTip="Closes Patch Pal, installs the update, and opens Patch Pal again."
                                                Visibility="{Binding CanSelfUpdate, Converter={StaticResource BoolToVis}}" />
                                     <!-- Waiting: Windows holds a downloaded MSIX update until the app closes. -->
                                     <ui:Button Content="Close app and finish"
                                                Command="{Binding DataContext.FinishOneCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                               IsEnabled="{Binding DataContext.CanActOnRows, RelativeSource={RelativeSource AncestorType=Page}}"
                                                CommandParameter="{Binding}"
                                                ToolTip="Closes the app, including anything it runs in the background, and installs the downloaded update."
                                                Visibility="{Binding CanFinish, Converter={StaticResource BoolToVis}}" />
