@@ -95,6 +95,38 @@ public static class JsonFileStore
         return candidate;
     }
 
+    /// <summary>How old a save's temp file must be before it counts as left over from a crash.</summary>
+    public static readonly TimeSpan StaleTempAge = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Deletes temp files that saves interrupted by a crash or power cut left in <paramref name="directory"/>.
+    /// Recent ones are kept: another Patch Pal (a scheduled report) may be saving right now.
+    /// </summary>
+    public static void DeleteStaleTemps(string directory, DateTime utcNow)
+    {
+        if (!Directory.Exists(directory)) return;
+        try
+        {
+            foreach (var path in Directory.EnumerateFiles(directory, "*.json.*.tmp"))
+            {
+                if (IsSaveTemp(Path.GetFileName(path)) && utcNow - File.GetLastWriteTimeUtc(path) > StaleTempAge)
+                    TryDelete(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Cleanup is best-effort; a leftover file is harmless.
+        }
+    }
+
+    // What Save names its temp files: <file>.json.<32 hex digits>.tmp
+    private static bool IsSaveTemp(string name)
+    {
+        var parts = name.Split('.');
+        return parts.Length >= 4 && parts[^1] == "tmp" && parts[^3] == "json"
+            && parts[^2].Length == 32 && parts[^2].All(char.IsAsciiHexDigitLower);
+    }
+
     private static void TryDelete(string path)
     {
         try

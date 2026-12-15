@@ -30,6 +30,7 @@ public static class AppServices
         ScanService = new ScanService(new RegistryScanner(), Sources);
         BatchUpgradeRunner = new BatchUpgradeRunner(new UpgradeRunner(Sources, msix: new MsixDeployer()), HistoryStore);
         Settings = LoadSettings();
+        JsonFileStore.DeleteStaleTemps(AppDataPaths.ResolveRoot(), DateTime.UtcNow);
     }
 
     // Settings that can't be read right now (locked, or access denied) give way to the defaults for this run.
