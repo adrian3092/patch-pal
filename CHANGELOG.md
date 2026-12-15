@@ -6,6 +6,8 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-15
+
 ### Security
 - Patch Pal no longer looks in the folder it was started from for winget, Scoop or Chocolatey.
   Windows checks the current folder before PATH, so an elevated Patch Pal started from a folder
