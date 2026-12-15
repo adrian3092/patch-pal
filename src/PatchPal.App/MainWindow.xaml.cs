@@ -1,8 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using PatchPal.Core;
-using PatchPal.Core.Settings;
-using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
 namespace PatchPal.App;
@@ -13,12 +11,8 @@ public partial class MainWindow : FluentWindow
     {
         InitializeComponent();
 
+        ThemeApplier.Attach(this);
         ThemeApplier.Apply(AppServices.Settings.Theme);
-        if (AppServices.Settings.Theme == ThemePreference.System)
-        {
-            // WPF-UI v4: Watch(window, backdropType, updateAccents) replaces ApplySystemTheme().
-            SystemThemeWatcher.Watch(this, WindowBackdropType.Mica, updateAccents: true);
-        }
 
         AppServices.SnackbarService.SetSnackbarPresenter(RootSnackbar);
 
