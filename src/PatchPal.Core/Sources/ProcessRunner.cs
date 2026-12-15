@@ -69,6 +69,8 @@ public sealed class ProcessRunner : IProcessRunner
             // so no untrusted text reaches this command line.
             var viaCmd = new ProcessStartInfo(WindowsTools.CmdPath, $"/d /s /c \"{fileName} {arguments}\"")
             {
+                // cmd searches its own folder before PATH; keep that folder one only admins can write.
+                WorkingDirectory = Environment.SystemDirectory,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

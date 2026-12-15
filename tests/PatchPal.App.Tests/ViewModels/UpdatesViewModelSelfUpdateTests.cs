@@ -98,6 +98,24 @@ public class UpdatesViewModelSelfUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateSelf_WhenAScanStartsDuringTheQuestion_DoesNotClosePatchPal()
+    {
+        var (vm, _, _, started) = Setup();
+        await vm.ScanAsync();
+        Task? scan = null;
+        vm.ConfirmSelfUpdateInteraction = _ =>
+        {
+            scan = vm.ScanAsync();   // the launch scan, say, begins while the dialog is open
+            return Task.FromResult(true);
+        };
+
+        await vm.UpdateSelfAsync(PatchPalRow(vm));
+        await scan!;
+
+        Assert.Empty(started);
+    }
+
+    [Fact]
     public async Task UpdateSelf_ThatCannotStart_ShowsWhy()
     {
         var (vm, _, _, _) = Setup();

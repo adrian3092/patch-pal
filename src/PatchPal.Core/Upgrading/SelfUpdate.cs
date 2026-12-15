@@ -23,10 +23,13 @@ public static class SelfUpdate
                       "--accept-package-agreements --accept-source-agreements --disable-interactivity -h";
         // cmd expands % even inside quotes, and a quote would end the path early: such a path isn't reopened.
         var reopen = CanQuote(restartPath) ? $" & start \"\" \"{restartPath}\"" : "";
-        return new ProcessStartInfo(WindowsTools.CmdPath, $"/d /c \"{upgrade}{reopen}\"")
+        // /s: cmd always drops the outer quotes. cmd looks for winget in its own folder before PATH,
+        // so that folder is System32, not wherever Patch Pal was started from.
+        return new ProcessStartInfo(WindowsTools.CmdPath, $"/d /s /c \"{upgrade}{reopen}\"")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            WorkingDirectory = Environment.SystemDirectory,
         };
     }
 

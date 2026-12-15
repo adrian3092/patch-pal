@@ -13,8 +13,9 @@ public static partial class WingetListDetailsParser
     [GeneratedRegex(@"MSIX\\(?<full>\S+)", RegexOptions.CultureInvariant)]
     private static partial Regex MsixIdentifier();
 
-    // A package's block starts with "Name [Id]". Labeled lines have a colon before any bracket.
-    [GeneratedRegex(@"^[^:]+\s\[(?<id>[^\[\]\s]+)\]$", RegexOptions.CultureInvariant)]
+    // A package's block starts with "Name [Id]", the name being free text (it may hold a colon).
+    // Labeled lines read "Label: value", and no value winget prints ends in " [word]".
+    [GeneratedRegex(@"\s\[(?<id>[^\[\]\s]+)\]$", RegexOptions.CultureInvariant)]
     private static partial Regex BlockHeader();
 
     /// <summary>

@@ -28,7 +28,12 @@ public static class Program
         // Restrict DLL loading to the app directory + System32 (no working-dir / PATH search).
         SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 
-        var options = CliOptions.Parse(args);
+        // Package managers are started by name, and Windows looks for a name in the current folder
+        // before PATH. Patch Pal runs elevated, so it leaves the folder it was started in (which
+        // could be Downloads) for System32, after fixing the report paths given relative to it.
+        var options = CliOptions.Parse(args).WithFullPaths(Environment.CurrentDirectory);
+        Environment.CurrentDirectory = Environment.SystemDirectory;
+
         if (options.IsHeadless)
         {
             // If stdout is already a real handle (redirected to a pipe/file), use it as-is;

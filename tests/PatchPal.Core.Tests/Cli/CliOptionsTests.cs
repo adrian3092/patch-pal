@@ -92,4 +92,22 @@ public class CliOptionsTests
         var options = CliOptions.Parse(args).ToScanOptions(new AppSettings { IncludeSystemComponents = setting });
         Assert.Equal(expected, options.IncludeSystemComponents);
     }
+    [Fact]
+    public void WithFullPaths_ResolvesRelativeExportsAgainstTheGivenFolder()
+    {
+        // Patch Pal leaves the folder it was started in, so relative report paths are fixed first.
+        var options = CliOptions.Parse(["--export-csv", "report.csv", "--export-html", @"D:\out\r.html"])
+            .WithFullPaths(@"C:\Users\me\Desktop");
+
+        Assert.Equal(@"C:\Users\me\Desktop\report.csv", options.ExportCsv);
+        Assert.Equal(@"D:\out\r.html", options.ExportHtml);
+    }
+
+    [Fact]
+    public void WithFullPaths_LeavesMissingExportsMissing()
+    {
+        var options = CliOptions.Parse(["--no-gui"]).WithFullPaths(@"C:\x");
+        Assert.Null(options.ExportCsv);
+        Assert.Null(options.ExportHtml);
+    }
 }

@@ -240,6 +240,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         if (!row.CanSelfUpdate || !CanActOnRows) return;
         if (!await ConfirmSelfUpdateInteraction(
                 $"Patch Pal will close, install version {row.Available}, and open again. Continue?")) return;
+        if (!CanActOnRows) return;   // a scan started while the question was open
         try
         {
             StartSelfUpdateInteraction();

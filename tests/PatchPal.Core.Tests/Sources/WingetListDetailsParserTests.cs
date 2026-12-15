@@ -81,6 +81,18 @@ public class WingetListDetailsParserTests
     }
 
     [Fact]
+    public void ANameWithAColon_IsStillFound()
+    {
+        const string colon = """
+            Foo: The App [Pub.Foo]
+            Version: 1.0.0.0
+            Local Identifier: MSIX\Pub.Foo_1.0.0.0_x64__abcdefghijklm
+            """;
+        Assert.Equal("Pub.Foo_1.0.0.0_x64__abcdefghijklm",
+            WingetListDetailsParser.InstalledMsix(colon, "Pub.Foo")?.FullName);
+    }
+
+    [Fact]
     public void ProgressSpinnerBeforeTheHeader_IsTolerated()
     {
         var spun = "\r   - \r   \\ \r   | \r" + ChatGpt;

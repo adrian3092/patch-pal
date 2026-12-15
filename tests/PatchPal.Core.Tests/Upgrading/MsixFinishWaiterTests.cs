@@ -21,6 +21,40 @@ public class MsixFinishWaiterTests
     }
 
     [Fact]
+    public async Task InstallChecks_DoNotRunOnTheCallersThread()
+    {
+        // The caller is usually the UI thread, and asking Windows about packages can take a moment.
+        var callers = new MarkingContext();
+        bool? onCaller = null;
+        Task<MsixFinishResult> waiting;
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(callers);
+        try
+        {
+            waiting = MsixFinishWaiter.WaitAsync(NeverReplies,
+                () => { onCaller ??= SynchronizationContext.Current == callers; return true; }, Poll, Limit);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        Assert.True((await waiting).Success);
+        Assert.False(onCaller);
+    }
+
+    // Runs posted work with itself as the current context, like a UI thread's dispatcher.
+    private sealed class MarkingContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+            => ThreadPool.QueueUserWorkItem(_ =>
+            {
+                SetSynchronizationContext(this);
+                d(state);
+            });
+    }
+
+    [Fact]
     public async Task NoReply_ButInstalled_IsSuccess()
     {
         var checks = 0;

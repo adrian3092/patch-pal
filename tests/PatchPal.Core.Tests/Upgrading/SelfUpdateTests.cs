@@ -23,6 +23,8 @@ public class SelfUpdateTests
         var psi = SelfUpdate.StartInfo(@"C:\Program Files\PatchPal\PatchPal.exe");
 
         Assert.Equal(WindowsTools.CmdPath, psi.FileName);
+        Assert.Equal(Environment.SystemDirectory, psi.WorkingDirectory);   // cmd looks in its own folder first
+        Assert.StartsWith("/d /s /c \"", psi.Arguments);
         Assert.False(psi.UseShellExecute);
         Assert.True(psi.CreateNoWindow);
         Assert.Contains("winget upgrade --id adrian3092.PatchPal --exact --source winget", psi.Arguments);

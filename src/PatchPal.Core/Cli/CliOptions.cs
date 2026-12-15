@@ -19,6 +19,13 @@ public sealed record CliOptions(
 
     public bool IsHeadless => NoGui || ExportCsv is not null || ExportHtml is not null || Error is not null;
 
+    /// <summary>The same options with report paths made absolute against <paramref name="folder"/>.</summary>
+    public CliOptions WithFullPaths(string folder) => this with
+    {
+        ExportCsv = ExportCsv is null ? null : Path.GetFullPath(ExportCsv, folder),
+        ExportHtml = ExportHtml is null ? null : Path.GetFullPath(ExportHtml, folder),
+    };
+
     /// <summary>The scan to run: the command line's choices, falling back to the Settings page's.</summary>
     public ScanOptions ToScanOptions(AppSettings settings)
     {

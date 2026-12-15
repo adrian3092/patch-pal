@@ -30,16 +30,18 @@ public static class MsixFinishWaiter
         limit.CancelAfter(timeLimit);
         // Off the caller's thread: the UI thread must never be the one Windows has to reply to.
         var installing = Task.Run(() => install(limit.Token), limit.Token);
+        // The checks stay off the caller's thread too (ConfigureAwait(false)): asking Windows about
+        // packages can take a moment, and the caller is usually the UI thread.
         try
         {
             while (!installing.IsCompleted)
             {
-                await Task.WhenAny(installing, Task.Delay(pollInterval, limit.Token));
+                await Task.WhenAny(installing, Task.Delay(pollInterval, limit.Token)).ConfigureAwait(false);
                 if (installing.IsCompleted) break;
                 limit.Token.ThrowIfCancellationRequested();
                 if (isInstalled()) return Installed;
             }
-            return await installing;
+            return await installing.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
