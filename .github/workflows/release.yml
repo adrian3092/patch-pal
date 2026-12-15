@@ -9,15 +9,18 @@ on:
         description: 'Version (e.g. 2.0.0). Leave blank when building from a tag.'
         required: false
 
-permissions:
-  contents: write
-  id-token: write   # Azure sign-in (OpenID Connect) for code signing
+# Each job asks for what it needs. The Azure sign-in token (id-token) is only in `build`, and the
+# release is created in a separate job, so no third-party action runs next to the signing token.
+# Every action is pinned to a commit; Dependabot proposes the bumps.
+permissions: {}
 
 jobs:
   # A tag that already has a release (published or draft) is never rebuilt, so re-pushing a tag
   # can't replace its files or reset its download counts. Delete the release first to rebuild it.
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # draft releases are only visible with write access
     outputs:
       skip: ${{ steps.exists.outputs.skip }}
     steps:
@@ -38,9 +41,11 @@ jobs:
     needs: check
     if: needs.check.outputs.skip != 'true'
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
       - name: Run tests
@@ -52,25 +57,33 @@ jobs:
     runs-on: windows-latest
     # Azure accepts code-signing sign-ins only from this environment.
     environment: release
+    permissions:
+      contents: read
+      id-token: write   # Azure sign-in (OpenID Connect) for code signing
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
       - name: Resolve version
         id: ver
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if ($env:GITHUB_REF -like 'refs/tags/v*') {
             $v = $env:GITHUB_REF -replace '^refs/tags/v',''
-          } elseif ('${{ inputs.version }}') {
-            $v = '${{ inputs.version }}'
+          } elseif ($env:INPUT_VERSION) {
+            $v = $env:INPUT_VERSION
           } else {
             $v = '0.0.0-ci'
           }
+          if ($v -notmatch '^\d+\.\d+\.\d+(-ci)?$') { Write-Host "Not a version: $v"; exit 1 }
           "version=$v" | Out-File $env:GITHUB_OUTPUT -Append
           Write-Host "Building version: $v"
 
@@ -107,7 +120,7 @@ jobs:
       # Code signing with Azure Artifact Signing. Skipped while ARTIFACT_SIGNING_ACCOUNT is unset.
       - name: Azure login
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
-        uses: azure/login@v3
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -115,7 +128,7 @@ jobs:
 
       - name: Sign PatchPal.exe
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
@@ -144,7 +157,7 @@ jobs:
 
       - name: Sign installers
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
@@ -188,7 +201,7 @@ jobs:
 
       - name: Upload artifacts
         id: upload
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PatchPal-${{ steps.ver.outputs.version }}
           path: |
@@ -196,15 +209,27 @@ jobs:
             dist/*.zip
             dist/SHA256SUMS.txt
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PatchPal-${{ needs.build.outputs.version }}
+          path: dist
+
       - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
-            dist/PatchPal-Setup-${{ steps.ver.outputs.version }}-x64.exe
-            dist/PatchPal-Setup-${{ steps.ver.outputs.version }}-arm64.exe
-            dist/PatchPal-portable-${{ steps.ver.outputs.version }}-x64.zip
-            dist/PatchPal-portable-${{ steps.ver.outputs.version }}-arm64.zip
+            dist/PatchPal-Setup-${{ needs.build.outputs.version }}-x64.exe
+            dist/PatchPal-Setup-${{ needs.build.outputs.version }}-arm64.exe
+            dist/PatchPal-portable-${{ needs.build.outputs.version }}-x64.zip
+            dist/PatchPal-portable-${{ needs.build.outputs.version }}-arm64.zip
             dist/SHA256SUMS.txt
           draft: true
           generate_release_notes: true
