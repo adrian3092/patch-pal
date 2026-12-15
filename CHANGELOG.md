@@ -7,6 +7,11 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Security
+- Patch Pal no longer looks in the folder it was started from for winget, Scoop or Chocolatey.
+  Windows checks the current folder before PATH, so an elevated Patch Pal started from a folder
+  such as Downloads could have run a program planted there under one of those names, as admin.
+  Patch Pal now works from the Windows system folder. Report paths you give relative to your
+  folder (`--export-csv report.csv`) still land there.
 - A CSV report could run a formula when opened in a spreadsheet: any program can name itself
   something like `=HYPERLINK(...)` in its Windows uninstall entry. Cells that start with `=`, `+`,
   `-`, `@`, a tab or a carriage return now start with an apostrophe, so they show as text.
