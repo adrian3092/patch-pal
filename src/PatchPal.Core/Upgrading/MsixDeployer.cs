@@ -11,11 +11,17 @@ namespace PatchPal.Core.Upgrading;
 public sealed class MsixDeployer : IMsixDeployer
 {
     private readonly string _packageRoot;
+    private readonly Func<bool?> _runsAsSignedInUser;
 
-    public MsixDeployer(string? packageRoot = null)
+    internal const string AnotherAccountMessage =
+        "Patch Pal is running as another account (the one entered at the admin prompt), so it won't close " +
+        "the app for the person signed in. Close the app and Windows will finish the update.";
+
+    public MsixDeployer(string? packageRoot = null, Func<bool?>? runsAsSignedInUser = null)
     {
         _packageRoot = packageRoot
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
+        _runsAsSignedInUser = runsAsSignedInUser ?? SignedInAccount.RunsAsSignedInUser;
     }
 
     // Looks at what is unpacked on disk rather than guessing the name from winget's version text,
@@ -34,8 +40,12 @@ public sealed class MsixDeployer : IMsixDeployer
         return MsixPackageName.NewestUpdate(installed, folders);
     }
 
+    // Registering installs for the account Patch Pal runs as, and forcing a shutdown can close the
+    // app in another person's session, so it only goes ahead for the person signed in.
     public Task<MsixFinishResult> FinishClosingAppAsync(MsixPackageName package, CancellationToken ct = default)
-        => MsixFinishWaiter.WaitAsync(token => RegisterAsync(package, token), () => IsInstalledForUser(package),
+        => _runsAsSignedInUser() == false
+            ? Task.FromResult(new MsixFinishResult(false, AnotherAccountMessage))
+            : MsixFinishWaiter.WaitAsync(token => RegisterAsync(package, token), () => IsInstalledForUser(package),
             MsixFinishWaiter.DefaultPollInterval, MsixFinishWaiter.DefaultTimeLimit, ct);
 
     private static async Task<MsixFinishResult> RegisterAsync(MsixPackageName package, CancellationToken ct)
