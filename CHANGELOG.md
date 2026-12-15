@@ -18,6 +18,8 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   Update all prompt says so. Unsaved work in the app is lost.
 - Settings > Updating > **Close running apps to finish their updates** (on by default). Turned
   off, such a row waits instead and offers a **Close app and finish** button, which asks first.
+  If Windows doesn't report back, Patch Pal checks whether the update is in place, and gives up
+  with a message after 5 minutes instead of waiting forever.
 
 ## [2.3.0] - 2026-11-12
 

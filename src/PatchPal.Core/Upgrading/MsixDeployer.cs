@@ -38,7 +38,11 @@ public sealed class MsixDeployer : IMsixDeployer
         }
     }
 
-    public async Task<MsixFinishResult> FinishClosingAppAsync(MsixPackageName package, CancellationToken ct = default)
+    public Task<MsixFinishResult> FinishClosingAppAsync(MsixPackageName package, CancellationToken ct = default)
+        => MsixFinishWaiter.WaitAsync(token => RegisterAsync(package, token), () => IsInstalledForUser(package),
+            MsixFinishWaiter.DefaultPollInterval, MsixFinishWaiter.DefaultTimeLimit, ct);
+
+    private static async Task<MsixFinishResult> RegisterAsync(MsixPackageName package, CancellationToken ct)
     {
         try
         {
@@ -57,6 +61,20 @@ public sealed class MsixDeployer : IMsixDeployer
         catch (Exception ex)
         {
             return new MsixFinishResult(false, Reason(ex.Message, ex));
+        }
+    }
+
+    // An empty user id means the user running Patch Pal. A package that is only downloaded is
+    // installed for no user, so this turns true only once the update is in place.
+    private static bool IsInstalledForUser(MsixPackageName package)
+    {
+        try
+        {
+            return new PackageManager().FindPackageForUser(string.Empty, package.FullName) is not null;
+        }
+        catch (Exception)
+        {
+            return false;   // can't tell; the reply or the time limit decides
         }
     }
 
